@@ -42,12 +42,12 @@
 <body>
 
 <div class="container">
-  <h2>Download E-Sertifikat</h2>
+  <h2>E-Sertifikat Renkli Endonezya</h2>
   <div id="statusMsg">Memuat daftar template...</div>
 
   <!-- PILIHAN TEMPLATE UNTUK PENGGUNA -->
   <div class="input-group">
-    <label for="pilihTemplate">1. Pilih Jenis / Desain Sertifikat:</label>
+    <label for="pilihTemplate">1. Pilih Divisi:</label>
     <select id="pilihTemplate" onchange="gantiTemplateTerpilih()">
       <option value="">-- Memuat Template --</option>
     </select>
@@ -56,7 +56,7 @@
   <!-- INPUT NAMA PESERTA -->
   <div class="input-group">
     <label for="namaPeserta">2. Masukkan Nama Lengkap:</label>
-    <input type="text" id="namaPeserta" placeholder="Contoh: Budi Santoso, S.Kom." autocomplete="off">
+    <input type="text" id="namaPeserta" placeholder="Contoh: Muhammad Akmal G.tg." autocomplete="off">
   </div>
 
   <canvas id="certCanvas"></canvas>
@@ -64,7 +64,7 @@
   <button class="btn btn-primary" onclick="downloadSertifikat()">Download Sertifikat (PNG)</button>
 
   <!-- TOMBOL BUKA ADMIN -->
-  <button class="btn btn-secondary" onclick="bukaAdmin()">Mode Admin (Kelola Template)</button>
+  <button class="btn btn-secondary" onclick="bukaAdmin()">Mode Admin</button>
 
   <!-- PANEL ADMIN -->
   <div id="adminPanel" class="admin-panel">
