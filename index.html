@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>E-Sertifikat Multi-Template</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Memuat Google Fonts Populer untuk Sertifikat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Great+Vibes&family=Lora:wght@700&family=Montserrat:wght@700&family=Playfair+Display:wght@700&family=Poppins:wght@700&display=swap" rel="stylesheet">
+  
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { margin: 0; padding: 15px; background: #f0f2f5; color: #333; }
@@ -12,10 +17,12 @@
     h2 { margin-top: 0; text-align: center; color: #1a1a1a; }
     .input-group { margin-bottom: 15px; }
     label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
-    input[type="text"], input[type="file"], select {
+    input[type="text"], input[type="number"], input[type="file"], select {
       width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; background: #fff;
     }
-    input[type="range"] { width: 100%; }
+    input[type="color"] {
+      width: 100%; height: 46px; padding: 4px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer;
+    }
     .btn {
       width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px;
       font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.2s;
@@ -29,6 +36,7 @@
     .admin-panel { display: none; background: #f8fafc; padding: 15px; border: 1px dashed #94a3b8; border-radius: 8px; margin-top: 20px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     #statusMsg { text-align: center; font-size: 14px; color: #2563eb; margin: 10px 0; font-weight: 500; }
+    .info-dimensi { font-size: 12px; color: #64748b; margin-bottom: 12px; background: #e2e8f0; padding: 6px 10px; border-radius: 6px; }
   </style>
 </head>
 <body>
@@ -72,32 +80,61 @@
       <input type="file" id="uploadFile" accept="image/png, image/jpeg" onchange="previewFileLokal()">
     </div>
 
+    <div class="info-dimensi" id="infoDimensi">Ukuran Gambar: Belum dimuat</div>
+
+    <!-- PILIHAN FONT FAMILY -->
     <div class="grid-2">
       <div class="input-group">
-        <label>Posisi Atas-Bawah (Y): <span id="labelY">400</span></label>
-        <input type="range" id="posY" min="50" max="2000" value="400" oninput="renderCanvas()">
+        <label for="fontFamilySelect">Pilih Font Bawaan:</label>
+        <select id="fontFamilySelect" onchange="pilihFontBawaan()">
+          <option value="Montserrat">Montserrat (Modern Sans)</option>
+          <option value="Poppins">Poppins (Clean Sans)</option>
+          <option value="Playfair Display">Playfair Display (Elegan Serif)</option>
+          <option value="Cinzel">Cinzel (Klasik Formal)</option>
+          <option value="Lora">Lora (Serif Klasik)</option>
+          <option value="Great Vibes">Great Vibes (Kaligrafi / Latin)</option>
+          <option value="Arial">Arial (Standar)</option>
+          <option value="CUSTOM">-- Gunakan Font Upload Sendiri --</option>
+        </select>
       </div>
       <div class="input-group">
-        <label>Ukuran Huruf: <span id="labelSize">50</span>px</label>
-        <input type="range" id="fontSize" min="20" max="200" value="50" oninput="renderCanvas()">
+        <label for="uploadFontFile">Atau Upload Font (.ttf / .otf):</label>
+        <input type="file" id="uploadFontFile" accept=".ttf,.otf,.woff,.woff2" onchange="previewFontLokal()">
       </div>
     </div>
 
-    <div class="input-group">
-      <label>Warna Teks:</label>
-      <input type="color" id="textColor" value="#000000" onchange="renderCanvas()">
+    <div class="grid-2">
+      <div class="input-group">
+        <label for="posX">Koordinat X (Kiri - Kanan):</label>
+        <input type="number" id="posX" value="500" oninput="renderCanvas()">
+      </div>
+      <div class="input-group">
+        <label for="posY">Koordinat Y (Atas - Bawah):</label>
+        <input type="number" id="posY" value="400" oninput="renderCanvas()">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="input-group">
+        <label for="fontSize">Ukuran Huruf (px):</label>
+        <input type="number" id="fontSize" value="50" min="10" max="500" oninput="renderCanvas()">
+      </div>
+      <div class="input-group">
+        <label for="textColor">Warna Teks:</label>
+        <input type="color" id="textColor" value="#000000" onchange="renderCanvas()">
+      </div>
     </div>
 
     <button class="btn btn-success" onclick="tambahTemplateBaru()">+ Simpan sebagai Template Baru</button>
-    <button class="btn btn-primary" onclick="updateTemplateSaatIni()">Simpan Perubahan Posisi Template Terpilih</button>
+    <button class="btn btn-primary" onclick="updateTemplateSaatIni()">Simpan Perubahan Template Terpilih</button>
     <button class="btn btn-danger" onclick="hapusTemplateSaatIni()">Hapus Template Terpilih</button>
   </div>
 </div>
 
 <script>
   // === GANTI DENGAN URL DAN KEY SUPABASE KAMU ===
-  const SUPABASE_URL = 'https://bymrvbzaliphceilzxwd.supabase.co/rest/v1/';
-  const SUPABASE_KEY = 'sb_publishable_3QZ2-zX6G12XZ3Ugj23gMA_RczaOPIj';
+  const SUPABASE_URL = 'TEMPEL_PROJECT_URL_KAMU_DI_SINI';
+  const SUPABASE_KEY = 'TEMPEL_ANON_PUBLIC_KEY_KAMU_DI_SINI';
   const ADMIN_PIN = '1234'; // Ganti PIN Admin di sini
   // ==============================================
 
@@ -111,6 +148,60 @@
   let semuaTemplate = [];
   let imgObj = new Image();
   imgObj.crossOrigin = "anonymous";
+  let activeFontFamily = 'Montserrat';
+  let loadedCustomFonts = new Set();
+
+  // Fungsi untuk memuat font (baik Google Font maupun URL Custom Font dari Supabase)
+  async function terapkanFont(fontValue) {
+    if (!fontValue) fontValue = 'Montserrat';
+
+    // Jika fontValue berupa URL file font dari Supabase (diawali http)
+    if (fontValue.startsWith('http')) {
+      const customName = 'CustomFont_' + btoa(fontValue).slice(0, 12).replace(/[^a-zA-Z0-9]/g, '');
+      if (!loadedCustomFonts.has(customName)) {
+        try {
+          const fontFace = new FontFace(customName, `url(${fontValue})`);
+          await fontFace.load();
+          document.fonts.add(fontFace);
+          loadedCustomFonts.add(customName);
+        } catch (err) {
+          console.error("Gagal memuat custom font:", err);
+        }
+      }
+      activeFontFamily = customName;
+      document.getElementById('fontFamilySelect').value = 'CUSTOM';
+    } else {
+      activeFontFamily = fontValue;
+      document.getElementById('fontFamilySelect').value = fontValue;
+      // Pastikan Google Font sudah siap dipakai di Canvas
+      try {
+        await document.fonts.load(`bold 40px "${fontValue}"`);
+      } catch (e) {}
+    }
+    renderCanvas();
+  }
+
+  function pilihFontBawaan() {
+    const val = document.getElementById('fontFamilySelect').value;
+    if (val !== 'CUSTOM') {
+      document.getElementById('uploadFontFile').value = '';
+      terapkanFont(val);
+    }
+  }
+
+  // Pratinjau instan saat admin memilih file font lokal (.ttf/.otf)
+  async function previewFontLokal() {
+    const file = document.getElementById('uploadFontFile').files[0];
+    if (!file) return;
+    const buffer = await file.arrayBuffer();
+    const previewFontName = 'PreviewFont_' + Date.now();
+    const fontFace = new FontFace(previewFontName, buffer);
+    await fontFace.load();
+    document.fonts.add(fontFace);
+    activeFontFamily = previewFontName;
+    document.getElementById('fontFamilySelect').value = 'CUSTOM';
+    renderCanvas();
+  }
 
   // 1. Muat semua daftar template dari Supabase
   async function loadSemuaTemplate() {
@@ -146,32 +237,40 @@
   }
 
   // 2. Saat pengguna mengganti pilihan template di dropdown
-  function gantiTemplateTerpilih() {
+  async function gantiTemplateTerpilih() {
     const idx = selectTemplate.value;
     if (idx === '' || !semuaTemplate[idx]) return;
 
     const tpl = semuaTemplate[idx];
     document.getElementById('namaTemplateBaru').value = tpl.nama_template;
-    document.getElementById('posY').value = tpl.pos_y;
-    document.getElementById('fontSize').value = tpl.font_size;
-    document.getElementById('textColor').value = tpl.text_color;
+    document.getElementById('posX').value = tpl.pos_x ?? 500;
+    document.getElementById('posY').value = tpl.pos_y ?? 400;
+    document.getElementById('fontSize').value = tpl.font_size ?? 50;
+    document.getElementById('textColor').value = tpl.text_color ?? '#000000';
+    document.getElementById('uploadFontFile').value = '';
 
-    muatGambarKeCanvas(tpl.image_url);
+    await terapkanFont(tpl.font_family || 'Montserrat');
+    muatGambarKeCanvas(tpl.image_url, false);
   }
 
-  function muatGambarKeCanvas(url) {
+  function muatGambarKeCanvas(url, setTengahOtomatis = false) {
     statusMsg.innerText = "Memuat gambar sertifikat...";
     imgObj.onload = () => {
       canvas.width = imgObj.width;
       canvas.height = imgObj.height;
-      document.getElementById('posY').max = imgObj.height;
+      document.getElementById('infoDimensi').innerText = `Ukuran Asli Gambar: ${imgObj.width} px (Lebar) × ${imgObj.height} px (Tinggi) — Titik Tengah X: ${Math.round(imgObj.width / 2)}`;
+      
+      if (setTengahOtomatis) {
+        document.getElementById('posX').value = Math.round(imgObj.width / 2);
+        document.getElementById('posY').value = Math.round(imgObj.height / 2);
+      }
+
       statusMsg.innerText = "";
       renderCanvas();
     };
     imgObj.src = url + '?t=' + new Date().getTime();
   }
 
-  // Pratinjau instan saat admin memilih file baru sebelum diupload
   function previewFileLokal() {
     const file = document.getElementById('uploadFile').files[0];
     if (!file) return;
@@ -180,7 +279,11 @@
       imgObj.onload = () => {
         canvas.width = imgObj.width;
         canvas.height = imgObj.height;
-        document.getElementById('posY').max = imgObj.height;
+        const tengahX = Math.round(imgObj.width / 2);
+        const tengahY = Math.round(imgObj.height / 2);
+        document.getElementById('posX').value = tengahX;
+        document.getElementById('posY').value = tengahY;
+        document.getElementById('infoDimensi').innerText = `Ukuran Asli Gambar: ${imgObj.width} px (Lebar) × ${imgObj.height} px (Tinggi) — Titik Tengah X: ${tengahX}`;
         renderCanvas();
       };
       imgObj.src = e.target.result;
@@ -192,21 +295,21 @@
 
   function renderCanvas() {
     if (!imgObj.src) return;
-    const y = parseInt(document.getElementById('posY').value);
-    const size = parseInt(document.getElementById('fontSize').value);
+    const x = parseInt(document.getElementById('posX').value) || 0;
+    const y = parseInt(document.getElementById('posY').value) || 0;
+    const size = parseInt(document.getElementById('fontSize').value) || 40;
     const color = document.getElementById('textColor').value;
-
-    document.getElementById('labelY').innerText = y;
-    document.getElementById('labelSize').innerText = size;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(imgObj, 0, 0);
 
     const teksNama = namaInput.value.trim() || "NAMA PESERTA";
-    ctx.font = `bold ${size}px Arial, sans-serif`;
+    // Gunakan weight normal untuk font kaligrafi Great Vibes agar tidak pecah, bold untuk lainnya
+    const weight = activeFontFamily === 'Great Vibes' ? 'normal' : 'bold';
+    ctx.font = `${weight} ${size}px "${activeFontFamily}", sans-serif`;
     ctx.fillStyle = color;
     ctx.textAlign = "center";
-    ctx.fillText(teksNama, canvas.width / 2, y);
+    ctx.fillText(teksNama, x, y);
   }
 
   function downloadSertifikat() {
@@ -231,7 +334,30 @@
     }
   }
 
-  // 3. Admin: Tambah Template Baru ke Database
+  // Helper untuk upload file font jika admin memilih file .ttf/.otf
+  async function prosesUploadFontJikaAda(fontDefault) {
+    const fontInput = document.getElementById('uploadFontFile');
+    if (fontInput.files.length > 0) {
+      const fFile = fontInput.files[0];
+      const ext = fFile.name.split('.').pop();
+      const fName = `font_${Date.now()}.${ext}`;
+      const { error: fErr } = await supabaseClient.storage
+        .from('templates')
+        .upload(fName, fFile);
+      if (fErr) {
+        alert("Gagal upload file font: " + fErr.message);
+        return null;
+      }
+      const { data: fUrl } = supabaseClient.storage
+        .from('templates')
+        .getPublicUrl(fName);
+      return fUrl.publicUrl;
+    }
+    const selectVal = document.getElementById('fontFamilySelect').value;
+    return selectVal === 'CUSTOM' ? fontDefault : selectVal;
+  }
+
+  // 3. Admin: Tambah Template Baru
   async function tambahTemplateBaru() {
     const namaTpl = document.getElementById('namaTemplateBaru').value.trim();
     const fileInput = document.getElementById('uploadFile');
@@ -239,15 +365,17 @@
     if (!namaTpl) return alert("Isi Nama Kategori / Template terlebih dahulu!");
     if (fileInput.files.length === 0) return alert("Pilih file gambar template terlebih dahulu!");
 
-    statusMsg.innerText = "Mengupload template baru...";
+    statusMsg.innerText = "Mengupload template & font...";
+    const fontToSave = await prosesUploadFontJikaAda('Montserrat');
+    if (!fontToSave) return;
+
     const file = fileInput.files[0];
     const fileName = `tpl_${Date.now()}.png`;
-
     const { error: uploadError } = await supabaseClient.storage
       .from('templates')
       .upload(fileName, file);
 
-    if (uploadError) return alert("Gagal upload: " + uploadError.message);
+    if (uploadError) return alert("Gagal upload gambar: " + uploadError.message);
 
     const { data: urlData } = supabaseClient.storage
       .from('templates')
@@ -258,9 +386,11 @@
       .insert([{
         nama_template: namaTpl,
         image_url: urlData.publicUrl,
-        pos_y: parseInt(document.getElementById('posY').value),
-        font_size: parseInt(document.getElementById('fontSize').value),
-        text_color: document.getElementById('textColor').value
+        pos_x: parseInt(document.getElementById('posX').value) || 0,
+        pos_y: parseInt(document.getElementById('posY').value) || 0,
+        font_size: parseInt(document.getElementById('fontSize').value) || 50,
+        text_color: document.getElementById('textColor').value,
+        font_family: fontToSave
       }]);
 
     if (insertError) {
@@ -268,33 +398,40 @@
     } else {
       alert("Template baru berhasil ditambahkan!");
       fileInput.value = '';
+      document.getElementById('uploadFontFile').value = '';
       loadSemuaTemplate();
     }
   }
 
-  // 4. Admin: Update Posisi / Warna Template yang Sedang Dipilih
+  // 4. Admin: Update Template Terpilih
   async function updateTemplateSaatIni() {
     const idx = selectTemplate.value;
     if (idx === '' || !semuaTemplate[idx]) return alert("Tidak ada template terpilih.");
 
-    const idTarget = semuaTemplate[idx].id;
-    const namaTpl = document.getElementById('namaTemplateBaru').value.trim() || semuaTemplate[idx].nama_template;
+    const currentTpl = semuaTemplate[idx];
+    const namaTpl = document.getElementById('namaTemplateBaru').value.trim() || currentTpl.nama_template;
 
     statusMsg.innerText = "Menyimpan perubahan...";
+    const fontToSave = await prosesUploadFontJikaAda(currentTpl.font_family || 'Montserrat');
+    if (!fontToSave) return;
+
     const { error } = await supabaseClient
       .from('daftar_template')
       .update({
         nama_template: namaTpl,
-        pos_y: parseInt(document.getElementById('posY').value),
-        font_size: parseInt(document.getElementById('fontSize').value),
-        text_color: document.getElementById('textColor').value
+        pos_x: parseInt(document.getElementById('posX').value) || 0,
+        pos_y: parseInt(document.getElementById('posY').value) || 0,
+        font_size: parseInt(document.getElementById('fontSize').value) || 50,
+        text_color: document.getElementById('textColor').value,
+        font_family: fontToSave
       })
-      .eq('id', idTarget);
+      .eq('id', currentTpl.id);
 
     if (error) {
       alert("Gagal memperbarui: " + error.message);
     } else {
       alert("Pengaturan template berhasil diperbarui!");
+      document.getElementById('uploadFontFile').value = '';
       loadSemuaTemplate();
     }
   }
