@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Sertifikat Multi-Template</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; padding: 15px; background: #f0f2f5; color: #333; }
+    .container { max-width: 800px; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; text-align: center; color: #1a1a1a; }
+    .input-group { margin-bottom: 15px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+    input[type="text"], input[type="file"], select {
+      width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; background: #fff;
+    }
+    input[type="range"] { width: 100%; }
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px;
+      font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.2s;
+    }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-success { background: #16a34a; color: white; }
+    .btn-danger { background: #dc2626; color: white; padding: 10px; font-size: 14px; }
+    .btn-secondary { background: #e5e7eb; color: #374151; font-size: 13px; padding: 8px; margin-top: 25px; }
+    canvas { width: 100%; height: auto; border: 1px solid #ddd; border-radius: 8px; margin-top: 15px; display: block; }
+    .admin-panel { display: none; background: #f8fafc; padding: 15px; border: 1px dashed #94a3b8; border-radius: 8px; margin-top: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #statusMsg { text-align: center; font-size: 14px; color: #2563eb; margin: 10px 0; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Download E-Sertifikat</h2>
+  <div id="statusMsg">Memuat daftar template...</div>
+
+  <!-- PILIHAN TEMPLATE UNTUK PENGGUNA -->
+  <div class="input-group">
+    <label for="pilihTemplate">1. Pilih Jenis / Desain Sertifikat:</label>
+    <select id="pilihTemplate" onchange="gantiTemplateTerpilih()">
+      <option value="">-- Memuat Template --</option>
+    </select>
+  </div>
+
+  <!-- INPUT NAMA PESERTA -->
+  <div class="input-group">
+    <label for="namaPeserta">2. Masukkan Nama Lengkap:</label>
+    <input type="text" id="namaPeserta" placeholder="Contoh: Budi Santoso, S.Kom." autocomplete="off">
+  </div>
+
+  <canvas id="certCanvas"></canvas>
+
+  <button class="btn btn-primary" onclick="downloadSertifikat()">Download Sertifikat (PNG)</button>
+
+  <!-- TOMBOL BUKA ADMIN -->
+  <button class="btn btn-secondary" onclick="bukaAdmin()">Mode Admin (Kelola Template)</button>
+
+  <!-- PANEL ADMIN -->
+  <div id="adminPanel" class="admin-panel">
+    <h3 style="margin-top:0;">Panel Admin</h3>
+    
+    <div class="input-group">
+      <label>Nama Kategori / Template (Contoh: Sertifikat Peserta):</label>
+      <input type="text" id="namaTemplateBaru" placeholder="Masukkan judul template...">
+    </div>
+
+    <div class="input-group">
+      <label>Upload Gambar Template (JPG/PNG):</label>
+      <input type="file" id="uploadFile" accept="image/png, image/jpeg" onchange="previewFileLokal()">
+    </div>
+
+    <div class="grid-2">
+      <div class="input-group">
+        <label>Posisi Atas-Bawah (Y): <span id="labelY">400</span></label>
+        <input type="range" id="posY" min="50" max="2000" value="400" oninput="renderCanvas()">
+      </div>
+      <div class="input-group">
+        <label>Ukuran Huruf: <span id="labelSize">50</span>px</label>
+        <input type="range" id="fontSize" min="20" max="200" value="50" oninput="renderCanvas()">
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label>Warna Teks:</label>
+      <input type="color" id="textColor" value="#000000" onchange="renderCanvas()">
+    </div>
+
+    <button class="btn btn-success" onclick="tambahTemplateBaru()">+ Simpan sebagai Template Baru</button>
+    <button class="btn btn-primary" onclick="updateTemplateSaatIni()">Simpan Perubahan Posisi Template Terpilih</button>
+    <button class="btn btn-danger" onclick="hapusTemplateSaatIni()">Hapus Template Terpilih</button>
+  </div>
+</div>
+
+<script>
+  // === GANTI DENGAN URL DAN KEY SUPABASE KAMU ===
+  const SUPABASE_URL = 'https://bymrvbzaliphceilzxwd.supabase.co/rest/v1/';
+  const SUPABASE_KEY = 'sb_publishable_3QZ2-zX6G12XZ3Ugj23gMA_RczaOPIj';
+  const ADMIN_PIN = '1234'; // Ganti PIN Admin di sini
+  // ==============================================
+
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const canvas = document.getElementById('certCanvas');
+  const ctx = canvas.getContext('2d');
+  const namaInput = document.getElementById('namaPeserta');
+  const selectTemplate = document.getElementById('pilihTemplate');
+  const statusMsg = document.getElementById('statusMsg');
+
+  let semuaTemplate = [];
+  let imgObj = new Image();
+  imgObj.crossOrigin = "anonymous";
+
+  // 1. Muat semua daftar template dari Supabase
+  async function loadSemuaTemplate() {
+    statusMsg.innerText = "Memuat daftar template...";
+    const { data, error } = await supabaseClient
+      .from('daftar_template')
+      .select('*')
+      .order('id', { ascending: true });
+
+    if (error) {
+      statusMsg.innerText = "Gagal memuat data: " + error.message;
+      return;
+    }
+
+    semuaTemplate = data;
+    selectTemplate.innerHTML = '';
+
+    if (semuaTemplate.length === 0) {
+      selectTemplate.innerHTML = '<option value="">Belum ada template (Upload di Mode Admin)</option>';
+      statusMsg.innerText = "Belum ada template tersedia.";
+      return;
+    }
+
+    semuaTemplate.forEach((tpl, index) => {
+      const opt = document.createElement('option');
+      opt.value = index;
+      opt.textContent = tpl.nama_template;
+      selectTemplate.appendChild(opt);
+    });
+
+    statusMsg.innerText = "";
+    gantiTemplateTerpilih();
+  }
+
+  // 2. Saat pengguna mengganti pilihan template di dropdown
+  function gantiTemplateTerpilih() {
+    const idx = selectTemplate.value;
+    if (idx === '' || !semuaTemplate[idx]) return;
+
+    const tpl = semuaTemplate[idx];
+    document.getElementById('namaTemplateBaru').value = tpl.nama_template;
+    document.getElementById('posY').value = tpl.pos_y;
+    document.getElementById('fontSize').value = tpl.font_size;
+    document.getElementById('textColor').value = tpl.text_color;
+
+    muatGambarKeCanvas(tpl.image_url);
+  }
+
+  function muatGambarKeCanvas(url) {
+    statusMsg.innerText = "Memuat gambar sertifikat...";
+    imgObj.onload = () => {
+      canvas.width = imgObj.width;
+      canvas.height = imgObj.height;
+      document.getElementById('posY').max = imgObj.height;
+      statusMsg.innerText = "";
+      renderCanvas();
+    };
+    imgObj.src = url + '?t=' + new Date().getTime();
+  }
+
+  // Pratinjau instan saat admin memilih file baru sebelum diupload
+  function previewFileLokal() {
+    const file = document.getElementById('uploadFile').files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      imgObj.onload = () => {
+        canvas.width = imgObj.width;
+        canvas.height = imgObj.height;
+        document.getElementById('posY').max = imgObj.height;
+        renderCanvas();
+      };
+      imgObj.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  namaInput.addEventListener('input', renderCanvas);
+
+  function renderCanvas() {
+    if (!imgObj.src) return;
+    const y = parseInt(document.getElementById('posY').value);
+    const size = parseInt(document.getElementById('fontSize').value);
+    const color = document.getElementById('textColor').value;
+
+    document.getElementById('labelY').innerText = y;
+    document.getElementById('labelSize').innerText = size;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(imgObj, 0, 0);
+
+    const teksNama = namaInput.value.trim() || "NAMA PESERTA";
+    ctx.font = `bold ${size}px Arial, sans-serif`;
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.fillText(teksNama, canvas.width / 2, y);
+  }
+
+  function downloadSertifikat() {
+    if (!imgObj.src) return alert("Pilih template terlebih dahulu.");
+    if (!namaInput.value.trim()) return alert("Silakan masukkan nama lengkap Anda!");
+
+    renderCanvas();
+    const link = document.createElement('a');
+    const namaFile = namaInput.value.trim().replace(/[^a-zA-Z0-9 ]/g, "");
+    const namaTpl = selectTemplate.options[selectTemplate.selectedIndex]?.text || "Sertifikat";
+    link.download = `${namaTpl} - ${namaFile}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  function bukaAdmin() {
+    const pin = prompt("Masukkan PIN Admin:");
+    if (pin === ADMIN_PIN) {
+      document.getElementById('adminPanel').style.display = 'block';
+    } else if (pin !== null) {
+      alert("PIN Salah!");
+    }
+  }
+
+  // 3. Admin: Tambah Template Baru ke Database
+  async function tambahTemplateBaru() {
+    const namaTpl = document.getElementById('namaTemplateBaru').value.trim();
+    const fileInput = document.getElementById('uploadFile');
+
+    if (!namaTpl) return alert("Isi Nama Kategori / Template terlebih dahulu!");
+    if (fileInput.files.length === 0) return alert("Pilih file gambar template terlebih dahulu!");
+
+    statusMsg.innerText = "Mengupload template baru...";
+    const file = fileInput.files[0];
+    const fileName = `tpl_${Date.now()}.png`;
+
+    const { error: uploadError } = await supabaseClient.storage
+      .from('templates')
+      .upload(fileName, file);
+
+    if (uploadError) return alert("Gagal upload: " + uploadError.message);
+
+    const { data: urlData } = supabaseClient.storage
+      .from('templates')
+      .getPublicUrl(fileName);
+
+    const { error: insertError } = await supabaseClient
+      .from('daftar_template')
+      .insert([{
+        nama_template: namaTpl,
+        image_url: urlData.publicUrl,
+        pos_y: parseInt(document.getElementById('posY').value),
+        font_size: parseInt(document.getElementById('fontSize').value),
+        text_color: document.getElementById('textColor').value
+      }]);
+
+    if (insertError) {
+      alert("Gagal menyimpan ke database: " + insertError.message);
+    } else {
+      alert("Template baru berhasil ditambahkan!");
+      fileInput.value = '';
+      loadSemuaTemplate();
+    }
+  }
+
+  // 4. Admin: Update Posisi / Warna Template yang Sedang Dipilih
+  async function updateTemplateSaatIni() {
+    const idx = selectTemplate.value;
+    if (idx === '' || !semuaTemplate[idx]) return alert("Tidak ada template terpilih.");
+
+    const idTarget = semuaTemplate[idx].id;
+    const namaTpl = document.getElementById('namaTemplateBaru').value.trim() || semuaTemplate[idx].nama_template;
+
+    statusMsg.innerText = "Menyimpan perubahan...";
+    const { error } = await supabaseClient
+      .from('daftar_template')
+      .update({
+        nama_template: namaTpl,
+        pos_y: parseInt(document.getElementById('posY').value),
+        font_size: parseInt(document.getElementById('fontSize').value),
+        text_color: document.getElementById('textColor').value
+      })
+      .eq('id', idTarget);
+
+    if (error) {
+      alert("Gagal memperbarui: " + error.message);
+    } else {
+      alert("Pengaturan template berhasil diperbarui!");
+      loadSemuaTemplate();
+    }
+  }
+
+  // 5. Admin: Hapus Template
+  async function hapusTemplateSaatIni() {
+    const idx = selectTemplate.value;
+    if (idx === '' || !semuaTemplate[idx]) return;
+    if (!confirm(`Yakin ingin menghapus "${semuaTemplate[idx].nama_template}"?`)) return;
+
+    const { error } = await supabaseClient
+      .from('daftar_template')
+      .delete()
+      .eq('id', semuaTemplate[idx].id);
+
+    if (error) {
+      alert("Gagal menghapus: " + error.message);
+    } else {
+      alert("Template dihapus.");
+      loadSemuaTemplate();
+    }
+  }
+
+  loadSemuaTemplate();
+</script>
+
+</body>
+</html>
